@@ -1,63 +1,49 @@
 use std::fs;
+use std::iter;
 
-fn part1(input: &str) -> u64 {
-    let mut rainbow = [b'o', b'y', b'g', b'b', b'v', b'r'].into_iter().cycle();
+/// The waypoints in the order they repeat. The robot starts on red.
+const COLORS: &[u8] = b"roygbv";
 
-    let mut in_bytes = input.trim().bytes();
-    let mut current_color: u8;
-    let mut steps: u64 = 0;
-
-    while let Some(target) = in_bytes.next() {
-        loop {
-            current_color = rainbow.next().unwrap();
-            steps += 1;
-
-            if current_color == target {
-                break;
-            }
-        }
-    }
-
-    steps
+/// Maps a program character to its position on the wheel.
+fn position(color: u8) -> usize {
+    COLORS
+        .iter()
+        .position(|&c| c == color)
+        .unwrap_or_else(|| panic!("invalid color: {:?}", char::from(color)))
 }
 
+fn parse(input: &str) -> Vec<usize> {
+    input.trim().bytes().map(position).collect()
+}
+
+/// Distance to the next waypoint of color `to`, starting from one of color
+/// `from`. The *next* waypoint is never the one you are on, so the same color
+/// is a full lap (6), not 0.
+fn steps_between(from: usize, to: usize) -> u64 {
+    ((to + COLORS.len() - from - 1) % COLORS.len() + 1) as u64
+}
+
+/// Total distance traveled following `program`, starting at red.
+fn total_distance(program: &[usize]) -> u64 {
+    iter::once(0)
+        .chain(program.iter().copied())
+        .zip(program.iter().copied())
+        .map(|(from, to)| steps_between(from, to))
+        .sum()
+}
+
+fn part1(input: &str) -> u64 {
+    total_distance(&parse(input))
+}
+
+/// The Elves' trick: always take the farthest instruction available. Walking
+/// that rule from red always visits colors in reverse wheel order (r, v, b, g,
+/// y, o), using up every copy of a color before moving on. So the best
+/// rearrangement is just the program sorted in that order.
 fn part2(input: &str) -> u64 {
-    let mut rainbow = [b'r', b'o', b'y', b'g', b'b', b'v'].into_iter().cycle();
-    let mut available_instructions: Vec<u8> = input.trim().bytes().collect();
-    let mut steps: u64 = 0;
-    let mut current_loc = b'r';
-
-    while available_instructions.len() > 0 {
-        let mut temp_steps: u8 = 0;
-        let mut best: u8 = 0;
-        let mut best_steps: u8 = 0;
-        let mut temp_loc: u8 = rainbow.next().unwrap();
-        while temp_loc != current_loc {
-            temp_loc = rainbow.next().unwrap();
-        }
-        loop {
-            temp_loc = rainbow.next().unwrap();
-            temp_steps += 1;
-            if available_instructions.contains(&temp_loc) {
-                best = temp_loc;
-                best_steps = temp_steps;
-            }
-
-            if temp_loc == current_loc {
-                break;
-            }
-        }
-        current_loc = available_instructions.remove(
-            available_instructions
-                .iter()
-                .position(|x| *x == best)
-                .unwrap(),
-        );
-        // println!("Choosing {}", char::from(best));
-        steps += u64::from(best_steps);
-    }
-
-    steps
+    let mut program = parse(input);
+    program.sort_unstable_by_key(|&p| (COLORS.len() - p) % COLORS.len());
+    total_distance(&program)
 }
 
 fn main() {
@@ -83,5 +69,11 @@ mod tests {
         assert_eq!(part2("vrvbvg"), 33);
         assert_eq!(part2("groovyyoyo"), 55);
         assert_eq!(part2("roygbvroygbvroygbv"), 103);
+    }
+
+    #[test]
+    fn rearranged_program_matches_puzzle() {
+        // The puzzle rearranges `rybryb` into `rrbbyy`.
+        assert_eq!(part1("rrbbyy"), 32);
     }
 }
