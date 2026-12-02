@@ -1,34 +1,30 @@
 use std::collections::HashMap;
 use std::fs;
 
+/// Returns `(id, count)` pairs sorted from least to most common.
+/// Ties are broken by id so the order is deterministic.
 fn get_freqs(input: &str) -> Vec<(u16, u64)> {
     let mut freq: HashMap<u16, u64> = HashMap::new();
 
-    for line in input.lines() {
-        let line = line.trim();
-
-        let Ok(id) = line.parse::<u16>() else {
-            continue;
-        };
-
-        *freq.entry(id).or_insert(0) += 1;
+    for id in input.lines().filter_map(|line| line.trim().parse().ok()) {
+        *freq.entry(id).or_default() += 1;
     }
 
-    let mut sorted = freq.into_iter().collect::<Vec<(u16, u64)>>();
-
-    sorted.sort_by_key(|x| x.1);
-
+    let mut sorted: Vec<_> = freq.into_iter().collect();
+    sorted.sort_unstable_by_key(|&(id, count)| (count, id));
     sorted
 }
 
-fn part1(freqs: &Vec<(u16, u64)>) -> u64 {
-    freqs[freqs.len().saturating_sub(3)..]
-        .iter()
-        .fold(1, |acc, e| acc * e.0 as u64)
+fn product_of_ids<'a>(entries: impl Iterator<Item = &'a (u16, u64)>) -> u64 {
+    entries.take(3).map(|&(id, _)| u64::from(id)).product()
 }
 
-fn part2(freqs: &Vec<(u16, u64)>) -> u64 {
-    freqs[0..3].iter().fold(1, |acc, e| acc * e.0 as u64)
+fn part1(freqs: &[(u16, u64)]) -> u64 {
+    product_of_ids(freqs.iter().rev())
+}
+
+fn part2(freqs: &[(u16, u64)]) -> u64 {
+    product_of_ids(freqs.iter())
 }
 
 fn main() {
@@ -65,13 +61,11 @@ mod tests {
 
     #[test]
     fn example_part1() {
-        let freqs = get_freqs(&EXAMPLE);
-        assert_eq!(part1(&freqs), 186276);
+        assert_eq!(part1(&get_freqs(EXAMPLE)), 186276);
     }
 
     #[test]
     fn example_part2() {
-        let freqs = get_freqs(&EXAMPLE);
-        assert_eq!(part2(&freqs), 193050)
+        assert_eq!(part2(&get_freqs(EXAMPLE)), 193050);
     }
 }
